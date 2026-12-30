@@ -11,9 +11,6 @@ use clap::{Parser, Subcommand};
 struct Cli {
     #[command(subcommand)]
     command: Command,
-    /// Output JSON
-    #[arg(global = true, long)]
-    json: bool,
 }
 
 #[derive(Subcommand, Clone)]
@@ -76,37 +73,37 @@ enum Command {
 }
 
 fn parse_key_value_pair(key_value_pair: &str) -> Result<(String, String)> {
-    let pos = key_value_pair.find("=").with_context(|| format!("Unable to parse setting string, expects <key>=<value>"))?;
+    let pos = key_value_pair.find('=').with_context(|| "Unable to parse setting string, expects <key>=<value>")?;
     Ok((key_value_pair[..pos].to_string(), key_value_pair[pos + 1..].to_string()))
 }
 
 fn main() -> Result<()> {
     let args = Cli::parse();
-    let json = args.json;
+
     match args.command {
         Command::Add { prefix, dir } => {
-            command::add_prefix(prefix, dir, json)
+            command::add_prefix(prefix, dir)
         },
         Command::Create { prefix, dir } => {
-            command::create_prefix(prefix, dir, json)
+            command::create_prefix(prefix, dir)
         },
         Command::Prefix { default, list, prefix, settings } => {
             if default {
-                command::default_prefix(prefix, json)
+                command::default_prefix(prefix)
             } else if list {
-                command::list_prefixes(json)
+                command::list_prefixes()
             } else {
-                command::prefix_config(prefix, settings, json)
+                command::prefix_config(prefix, settings)
             }
         },
         Command::Remove { prefix } => {
-            command::remove_prefix(Some(prefix), json)
+            command::remove_prefix(Some(prefix))
         },
         Command::Run { command, prefix, args } => {
-            command::run(command, prefix, args, json)
+            command::run(command, prefix, args)
         },
         Command::Update { dry_run, force } => {
-            command::update(dry_run, force, json)
+            command::update(dry_run, force)
         },
     }
 }
