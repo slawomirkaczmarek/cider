@@ -60,7 +60,7 @@ pub fn get_latest() -> Result<(Client, Artifact)> {
     Ok((client, artifact))
 }
 
-pub fn download(client: &Client, url: &String, json: bool) -> Result<PathBuf> {
+pub fn download(client: &Client, url: &String) -> Result<PathBuf> {
     let response = client.head(url).send()?;
     let length = response.headers().get(CONTENT_LENGTH).with_context(|| "Unable to get content length")?;
     let length = u64::from_str(length.to_str()?).with_context(|| "Unable to parse content length")?;
@@ -69,10 +69,8 @@ pub fn download(client: &Client, url: &String, json: bool) -> Result<PathBuf> {
     let mut tmp_file = File::create(&tmp_file_path)?;
 
     let mut progress: u64 = 0;
-    if !json {
-        print!("Downloading: [>{}]", " ".repeat(20));
-        std::io::stdout().flush()?;
-    }
+    print!("Downloading: [>{}]", " ".repeat(20)); // [=======================>         ]
+    std::io::stdout().flush()?;
 
     for range in (RangeIterator { start: 0, end: length - 1 }) {
         let mut response = client.get(url)
@@ -81,7 +79,7 @@ pub fn download(client: &Client, url: &String, json: bool) -> Result<PathBuf> {
 
         let status = response.status();
         if status != StatusCode::PARTIAL_CONTENT && status != StatusCode::OK {
-            return Err(anyhow!("Unexpected response status: {}", status));
+            return Err(anyhow!("Unexpected response status: {status}"));
         }
 
         std::io::copy(&mut response, &mut tmp_file)?;
@@ -89,25 +87,19 @@ pub fn download(client: &Client, url: &String, json: bool) -> Result<PathBuf> {
         progress += PART_SIZE;
 
         let percentage = (std::cmp::min(progress * 100 / length, 100) / 5) as usize;
-        if !json {
-            print!("\rDownloading: [{}>{}]", "=".repeat(percentage), " ".repeat(20 - percentage));
-            std::io::stdout().flush()?;
-        }
-    }
-
-    if !json {
-        print!("\r{}", " ".repeat(36));
+        print!("\rDownloading: [{}>{}]", "=".repeat(percentage), " ".repeat(20 - percentage));
         std::io::stdout().flush()?;
     }
+
+    print!("\r{}", " ".repeat(36));
+    std::io::stdout().flush()?;
 
     Ok(tmp_file_path)
 }
 
-pub fn extract(archive_file: &PathBuf, dir: &PathBuf, json: bool) -> Result<()> {
-    if !json {
-        print!("\rExtracting...");
-        std::io::stdout().flush()?;
-    }
+pub fn extract(archive_file: &PathBuf, dir: &PathBuf) -> Result<()> {
+    print!("\rExtracting...");
+    std::io::stdout().flush()?;
 
     let mut process = Command::new("tar")
         .arg("-x")
@@ -125,6 +117,6 @@ pub fn extract(archive_file: &PathBuf, dir: &PathBuf, json: bool) -> Result<()> 
         }
         Ok(())
     } else {
-        return Err(anyhow!("Unable to extract archive: {status}"))
+        Err(anyhow!("Unable to extract archive: {status}"))
     }
 }
